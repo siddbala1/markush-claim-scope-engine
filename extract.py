@@ -13,8 +13,10 @@ name and the date it was drafted. ``engine.check_claim`` refuses to evaluate an
 unverified claim unless explicitly told to, so a drafted claim cannot quietly
 become a verdict.
 
-Requires ANTHROPIC_API_KEY in the environment. No key is ever read from a file
-in this repository.
+Requires an Anthropic API key, taken from the ANTHROPIC_API_KEY environment
+variable, or failing that from a ``.env`` file beside this module. No key is
+ever committed: ``.env`` is in ``.gitignore``, and no key appears in any
+tracked file. See ``.env.example`` for the format.
 
 Usage:
     python extract.py --roundtrip          # redraft the three invented claims
@@ -30,11 +32,20 @@ import os
 import sys
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 from typing import Optional
 
 from rdkit import Chem, RDLogger
 
 RDLogger.DisableLog("rdApp.*")
+
+ENV_FILE = Path(__file__).resolve().parent / ".env"
+
+KEY_HELP = ("Set a key one of two ways:\n"
+            "    export ANTHROPIC_API_KEY=sk-ant-...        (this shell only)\n"
+            "    echo 'ANTHROPIC_API_KEY=sk-ant-...' > .env  (persists; gitignored)\n"
+            "Get a key from https://console.anthropic.com -- API access is billed\n"
+            "separately from a Claude subscription.")
 
 MODEL = "claude-opus-5"
 MAX_TOKENS = 4000
@@ -168,18 +179,71 @@ class UnverifiedClaimError(RuntimeError):
     """Raised when an unverified drafted claim is used to decide membership."""
 
 
+# ---------------------------------------------------------------------------
+# Finding the key
+# ---------------------------------------------------------------------------
+
+def read_env_file(path: Path = ENV_FILE) -> dict:
+    """Parse a .env file into a dict. A missing or unreadable file gives {}.
+
+    Deliberately minimal: ``KEY=value`` per line, ``#`` comments, blank lines
+    and a leading ``export`` ignored, one layer of surrounding quotes stripped.
+    It does not expand variables or run anything, and it never mutates
+    ``os.environ`` -- a file in the working directory should not be able to
+    change the environment of whatever imported this module.
+    """
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    values = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):]
+        name, _, value = line.partition("=")
+        name, value = name.strip(), value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if name:
+            values[name] = value
+    return values
+
+
+def resolve_key(api_key: Optional[str] = None) -> Optional[str]:
+    """Find an API key: explicit argument, then environment, then .env file.
+
+    An ``api_key`` that is not None is authoritative, empty string included --
+    passing "" means "no key", and must not silently fall through to a key
+    found elsewhere and spend money.
+    """
+    if api_key is not None:
+        return api_key or None
+    return os.environ.get("ANTHROPIC_API_KEY") or read_env_file().get("ANTHROPIC_API_KEY") or None
+
+
+def key_source(api_key: Optional[str] = None) -> str:
+    """Where the key in use came from, for reporting. Never the key itself."""
+    if api_key:
+        return "passed in directly"
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return "ANTHROPIC_API_KEY in the environment"
+    if read_env_file().get("ANTHROPIC_API_KEY"):
+        return f"{ENV_FILE.name} file"
+    return "nowhere -- no key found"
+
+
 def draft_claim(claim_text: str, model: str = MODEL, api_key: Optional[str] = None) -> DraftedClaim:
     """Ask Claude to draft a structured record from claim text.
 
     The result is unverified by construction. Check it against the claim text
     yourself before it is allowed to decide anything.
     """
-    key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    key = resolve_key(api_key)
     if not key:
-        raise RuntimeError(
-            "ANTHROPIC_API_KEY is not set. Export it and retry:\n"
-            "    export ANTHROPIC_API_KEY=sk-ant-..."
-        )
+        raise RuntimeError("No ANTHROPIC_API_KEY found.\n" + KEY_HELP)
     try:
         import anthropic
     except ImportError as exc:
@@ -302,13 +366,14 @@ def compare_to_handcoded(claim_id: str, drafted: DraftedClaim) -> list:
 
 def roundtrip(model: str = MODEL) -> int:
     """Redraft all three invented claims and report every divergence."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("ANTHROPIC_API_KEY is not set, so no claim can be drafted and the\n"
-              "round-trip check cannot run. Export a key and retry:\n"
-              "    export ANTHROPIC_API_KEY=sk-ant-...\n"
+    if not resolve_key():
+        print("No ANTHROPIC_API_KEY found, so no claim can be drafted and the\n"
+              "round-trip check cannot run.\n" + KEY_HELP + "\n"
+              "Then retry:\n"
               "    python extract.py --roundtrip", file=sys.stderr)
         return 2
 
+    print(f"Using the key from: {key_source()}. These are billed API calls.")
     print("Round-trip check: redrafting the three invented claims from their own text.")
     print("Divergence here is the point of the exercise, not a failure.\n")
     total = 0

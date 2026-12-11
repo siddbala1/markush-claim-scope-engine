@@ -8,12 +8,16 @@ the lookup feature, the blind-spot proof, and design-around. Run with
 """
 
 import copy
+import os
 import sys
+import tempfile
+from pathlib import Path
 
 from claims import CLAIMS_BY_ID
 from design_around import design_around, similarity
 from engine import UnverifiedClaimError, check_claim
-from extract import DraftedClaim, compare_to_handcoded, draft_claim
+from extract import (DraftedClaim, compare_to_handcoded, draft_claim, key_source,
+                     read_env_file, resolve_key)
 from search import NOT_IN_STORE, lookup, lookup_claim, lookup_molecule
 
 C1, C2, C3 = CLAIMS_BY_ID["C1"], CLAIMS_BY_ID["C2"], CLAIMS_BY_ID["C3"]
@@ -226,6 +230,51 @@ try:
     report(False, "drafting without a key is refused", "no exception raised")
 except RuntimeError as exc:
     report("ANTHROPIC_API_KEY" in str(exc), "drafting without a key is refused", str(exc).split(chr(10))[0])
+
+# ---------------------------------------------------------------------------
+# 1d. Finding the API key
+# ---------------------------------------------------------------------------
+# No key is involved in any of this. These check where a key would be looked
+# for, and -- more to the point -- that an explicitly empty key is never
+# quietly replaced by one found elsewhere, which would turn a test into a
+# billed API call.
+print("\nAPI key resolution (no key used)")
+
+with tempfile.TemporaryDirectory() as _tmp:
+    _envf = Path(_tmp) / ".env"
+    _envf.write_text('# a comment\n'
+                     'export ANTHROPIC_API_KEY="sk-ant-from-file"\n'
+                     'OTHER = plain\n'
+                     'junk line with no equals sign\n')
+    _parsed = read_env_file(_envf)
+    report(_parsed.get("ANTHROPIC_API_KEY") == "sk-ant-from-file",
+           "a .env file is parsed past comments, export and quotes")
+    report(_parsed.get("OTHER") == "plain", "whitespace around = is tolerated")
+    report("junk line with no equals sign" not in str(_parsed),
+           "a malformed .env line is skipped rather than raising")
+    report(read_env_file(Path(_tmp) / "absent") == {},
+           "a missing .env file reads as empty, not an error")
+    report("OTHER" not in os.environ,
+           "reading a .env file does not mutate the process environment")
+
+report(resolve_key("sk-explicit") == "sk-explicit", "an explicit key is used as given")
+report(resolve_key("") is None,
+       "an explicit empty key resolves to no key, never a fallback",
+       "this is what stops a no-key test from spending money")
+
+_saved = os.environ.pop("ANTHROPIC_API_KEY", None)
+try:
+    report(resolve_key() is None or key_source() == ".env file",
+           "with no environment variable, only a .env file can supply a key")
+    os.environ["ANTHROPIC_API_KEY"] = "sk-from-env"
+    report(resolve_key() == "sk-from-env", "the environment variable is used when set")
+    report(key_source() == "ANTHROPIC_API_KEY in the environment",
+           "the environment takes precedence over a .env file")
+    report("sk-from-env" not in key_source(), "the key itself is never reported, only its source")
+finally:
+    os.environ.pop("ANTHROPIC_API_KEY", None)
+    if _saved is not None:
+        os.environ["ANTHROPIC_API_KEY"] = _saved
 
 # ---------------------------------------------------------------------------
 # 2. Blind-spot proof
