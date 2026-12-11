@@ -13,6 +13,7 @@ import sys
 from claims import CLAIMS_BY_ID
 from design_around import design_around, similarity
 from engine import UnverifiedClaimError, check_claim
+from extract import DraftedClaim, compare_to_handcoded, draft_claim
 from search import NOT_IN_STORE, lookup, lookup_claim, lookup_molecule
 
 C1, C2, C3 = CLAIMS_BY_ID["C1"], CLAIMS_BY_ID["C2"], CLAIMS_BY_ID["C3"]
@@ -149,6 +150,82 @@ report(lookup("CC(C)c1ccnc(Nc2ccc(F)cc2)n1")["kind"] == "molecule",
        "a bare SMILES string routes to the molecule path")
 report(lookup("A compound of formula I, wherein R1 is methyl and R2 is chloro")["kind"] == "claim",
        "prose routes to the claim path")
+
+# ---------------------------------------------------------------------------
+# 1d. Claim-drafting machinery, exercised offline
+# ---------------------------------------------------------------------------
+# These run without an API key. They test the checking that surrounds drafting --
+# validation and divergence reporting -- NOT the drafting itself. The fixtures
+# below are hand-written to stand in for a model reply; they are not output any
+# model produced. Whether Claude drafts a faithful record is a separate question
+# that only `extract.py --roundtrip` with a real key can answer.
+print("\nClaim-drafting machinery (offline; drafting itself is not exercised)")
+
+FAITHFUL_C1 = {
+    "title": "2-Anilino-4-substituted pyrimidines",
+    "core_name": "2-anilinopyrimidine",
+    "core_display": "Pyrimidine bearing R1 at C4 and a 4-(R3)-anilino group at C2.",
+    "core_smarts": "[*:1]c1ccnc(Nc2ccc([*:3])cc2)n1",
+    "r_groups": {
+        "R1": [{"label": l, "smarts": sm} for l, sm in [
+            ("cyclopropyl", "[#0][CX4H1]1[CH2][CH2]1"),
+            ("cyclobutyl", "[#0][CX4H1]1[CH2][CH2][CH2]1"),
+            ("isopropyl", "[#0][CH1]([CH3])[CH3]"),
+            ("morpholin-4-yl", "[#0]N1[CH2][CH2]O[CH2][CH2]1"),
+            ("piperidin-1-yl", "[#0]N1[CH2][CH2][CH2][CH2][CH2]1"),
+            ("methyl", "[#0][CH3]")]],
+        "R3": [{"label": l, "smarts": sm} for l, sm in [
+            ("4-fluorophenyl", "[#0]c1[cH][cH]c(F)[cH][cH]1"),
+            ("4-chlorophenyl", "[#0]c1[cH][cH]c(Cl)[cH][cH]1"),
+            ("4-methylphenyl", "[#0]c1[cH][cH]c([CH3])[cH][cH]1"),
+            ("4-methoxyphenyl", "[#0]c1[cH][cH]c(O[CH3])[cH][cH]1"),
+            ("fluoro", "[#0]F"), ("chloro", "[#0]Cl"), ("methyl", "[#0][CH3]"),
+            ("morpholin-4-yl", "[#0]N1[CH2][CH2]O[CH2][CH2]1"),
+            ("hydrogen", "[#1]")]],
+    },
+    "provisos": [],
+}
+
+_faithful = DraftedClaim(
+    title=FAITHFUL_C1["title"], core_name=FAITHFUL_C1["core_name"],
+    core_display=FAITHFUL_C1["core_display"], core_smarts=FAITHFUL_C1["core_smarts"],
+    r_groups=FAITHFUL_C1["r_groups"], provisos=FAITHFUL_C1["provisos"])
+
+report(_faithful.verified is False, "a drafted record is unverified by construction")
+report(_faithful.validation_errors() == [], "a well-formed record passes validation",
+       str(_faithful.validation_errors()))
+report(compare_to_handcoded("C1", _faithful) == [],
+       "a faithful record shows no divergence from the hand-encoded claim")
+
+_lossy = copy.deepcopy(_faithful)
+_lossy.r_groups["R1"] = _lossy.r_groups["R1"][:4]          # drops two options
+_lossy.r_groups["R3"].append({"label": "ethyl", "smarts": "[#0][CH2][CH3]"})
+_findings = compare_to_handcoded("C1", _lossy)
+report(any("R1" in f and "absent from draft" in f for f in _findings),
+       "a dropped option is reported as divergence",
+       next((f for f in _findings if "absent" in f), ""))
+report(any("R3" in f and "adds options" in f for f in _findings),
+       "an invented option is reported as divergence",
+       next((f for f in _findings if "adds options" in f), ""))
+
+_malformed = DraftedClaim(
+    title="t", core_name="c", core_display="d",
+    core_smarts="[*:1]c1ccnc(Nc2ccc([*:3])cc2)n1",
+    r_groups={"R1": [{"label": "broken", "smarts": "[#0]((("}],
+              "R9": [{"label": "vague", "open_ended": True}]})
+_errs = _malformed.validation_errors()
+report(any("does not parse" in e for e in _errs), "unparseable option SMARTS is caught")
+report(any("no [*:9]" in e for e in _errs), "a position with no attachment point is caught")
+report(any("no predicate_text" in e for e in _errs),
+       "an open-ended option with no wording is caught")
+report(_malformed.needs_predicates() == ["R9/vague"],
+       "open-ended options are listed as needing a hand-written predicate")
+
+try:
+    draft_claim("A compound of formula I", api_key="")
+    report(False, "drafting without a key is refused", "no exception raised")
+except RuntimeError as exc:
+    report("ANTHROPIC_API_KEY" in str(exc), "drafting without a key is refused", str(exc).split(chr(10))[0])
 
 # ---------------------------------------------------------------------------
 # 2. Blind-spot proof

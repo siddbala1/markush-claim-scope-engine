@@ -60,7 +60,13 @@ never really asked. The second reports plainly that the claim is not in the data
 
 **Claim drafting.** `extract.py` has Claude draft a structured claim record from claim text.
 Drafts are stamped unverified, and the engine refuses to rule on an unverified claim unless
-told to explicitly.
+told to explicitly. **This path has not been run.** No Anthropic API key was available while
+building the prototype, so the drafting itself is untested: the code is written and the
+machinery around it — validation of a drafted record, and divergence reporting against the
+hand-encoded claims — is covered by the test suite using hand-written fixtures, but no claim
+in this repository has ever been drafted by a model. `extract.py --roundtrip` exits with an
+error rather than a result when no key is set. What Claude's drafting accuracy actually is,
+on these claims or any others, is an open question this repository does not answer.
 
 ## What it does not do
 
@@ -100,8 +106,9 @@ Then:
   `.venv/bin/python search.py "CC(C)c1ccnc(Nc2ccc(F)cc2)n1"`
 - Run the walkthrough: `.venv/bin/jupyter notebook notebook.ipynb`
 - Test a single compound against every claim: `.venv/bin/python engine.py "<SMILES>"`
-- Draft a claim record with Claude (needs `ANTHROPIC_API_KEY`):
-  `.venv/bin/python extract.py --roundtrip`
+- Draft a claim record with Claude: `.venv/bin/python extract.py --roundtrip`. This needs
+  `ANTHROPIC_API_KEY` in your environment and makes paid API calls. It has not been run; see
+  "Claim drafting" above.
 
 `index.html` and `demo_data.json` are generated output and are not committed. Run `export.py`
 then `build.py` to produce them; `build.py` will tell you if the data file is missing.
@@ -116,7 +123,7 @@ After installing, these are the numbers a working setup produces.
 
 | Check | Expected |
 |---|---|
-| `test_engine.py` | 40/40 checks pass, exits 0 |
+| `test_engine.py` | 50/50 checks pass, exits 0 |
 | — of which the core membership cases | 13/13 |
 | Blind spot, best similarity to the four exemplified compounds | 0.370 (below the 0.70 cutoff) |
 | Blind spot, engine verdict | INSIDE claim 1, R1 = R3 = morpholin-4-yl |
@@ -185,10 +192,10 @@ between "not covered" and "covered by something that has lapsed".
 | `claims.py` | The eight invented claims as structured records |
 | `engine.py` | Membership check; `check_claim` is the entry point |
 | `design_around.py` | 21 medicinal-chemistry edits, filtered through the engine |
-| `test_engine.py` | 40 checks: membership, the unverified-claim guard, lookup, blind spot, design-around |
+| `test_engine.py` | 50 checks: membership, the unverified-claim guard, lookup, drafting machinery, blind spot, design-around |
 | `search.py` | Lookup for your own molecule or claim text |
 | `serve.py` | The same lookup as a local web app, standard library only |
-| `extract.py` | Claude drafts a claim record from claim text; drafts are unverified |
+| `extract.py` | Claude drafts a claim record from claim text; drafts are unverified, and this path is unrun |
 | `export.py` | Runs the engine over 11 demo compounds → `demo_data.json` |
 | `build.py` | Injects that data into `page_shell.html` → `index.html` |
 | `page_shell.html` | Report template with a `__DATA__` placeholder |
