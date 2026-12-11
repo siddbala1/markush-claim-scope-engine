@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markush claim-scope engine — demo report</title>
+<style>
+  :root {
+    --bg: #fbfbf9; --panel: #ffffff; --ink: #1d2126; --muted: #5d6670; --line: #e3e4e0;
+    --soft: #f2f3ef; --in: #a3341f; --in-bg: #fbeae6; --out: #2f6b3d; --out-bg: #e7f2e9;
+    --na: #6c737b; --na-bg: #eef0f1; --accent: #2f5a8a; --bar: #7d8ea3; --mol: #ffffff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181b; --panel: #1c2024; --ink: #e5e7e9; --muted: #9aa3ab; --line: #2e3439;
+      --soft: #23282d; --in: #f0907a; --in-bg: #3a221d; --out: #8fd19e; --out-bg: #1d3223;
+      --na: #9aa3ab; --na-bg: #262b30; --accent: #8ab4e6; --bar: #8696aa; --mol: #f4f4f1;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+       margin: 34px 0 10px; font-weight: 600; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  p { margin: 6px 0; }
+  .lede { color: var(--muted); max-width: 760px; }
+  .notice { display: inline-block; margin-top: 10px; padding: 3px 9px; border-radius: 4px;
+            background: var(--soft); border: 1px solid var(--line); font-size: 12.5px; }
+  a { color: var(--accent); }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .smi { font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px;
+          font-weight: 600; white-space: nowrap; }
+  .in { color: var(--in); background: var(--in-bg); }
+  .out { color: var(--out); background: var(--out-bg); }
+  .na { color: var(--na); background: var(--na-bg); }
+  .granted { color: var(--accent); background: var(--soft); }
+  .pending { color: var(--muted); background: var(--soft); border: 1px dashed var(--line); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 8px 0; font-size: 13px; }
+  dl.kv dt { color: var(--muted); }
+  dl.kv dd { margin: 0; }
+  .opts { font-size: 12.5px; color: var(--muted); margin: 2px 0 6px; }
+  .opts b { color: var(--ink); font-weight: 600; }
+  ul.provisos { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+  .mol { background: var(--mol); border-radius: 6px; display: inline-block; line-height: 0; }
+  .mol svg { display: block; max-width: 100%; height: auto; }
+  .blind { display: grid; grid-template-columns: 290px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 760px) { .blind { grid-template-columns: 1fr; } }
+  .bars { position: relative; margin-top: 6px; }
+  .barrow { display: grid; grid-template-columns: 90px 1fr 48px; gap: 8px; align-items: center; margin: 7px 0; }
+  .track { position: relative; height: 16px; background: var(--soft); border-radius: 3px; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar); border-radius: 3px; }
+  .cut { position: absolute; top: -4px; bottom: -4px; border-left: 2px dashed var(--in); }
+  .cutlabel { font-size: 11.5px; color: var(--in); white-space: nowrap; }
+  .callout { margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--in); background: var(--in-bg);
+             border-radius: 0 6px 6px 0; }
+  .callout.ok { border-left-color: var(--out); background: var(--out-bg); }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; }
+  summary { cursor: pointer; padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "\25B8"; color: var(--muted); }
+  details[open] summary::before { content: "\25BE"; }
+  .cbody { padding: 0 14px 14px; }
+  .chead { display: grid; grid-template-columns: 270px 1fr; gap: 16px; }
+  @media (max-width: 760px) { .chead { grid-template-columns: 1fr; } }
+  .verdict-reason { font-size: 13px; }
+  .assign { font-family: var(--mono); font-size: 12.5px; }
+  .da td .mol { width: 210px; }
+  .da td { vertical-align: middle; }
+  .caveat { font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
+  .matrix td, .matrix th { text-align: center; }
+  .matrix td:first-child, .matrix th:first-child, .matrix td:nth-child(2), .matrix th:nth-child(2) { text-align: left; }
+  footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  footer strong { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Markush claim-scope engine</h1>
+    <p class="lede">Freedom-to-operate asks whether a compound is <em>inside</em> an active claim. Similarity
+      search answers a different question: which drawn examples it resembles. This report runs the membership
+      engine over five demo compounds and explains every verdict R-group by R-group.</p>
+    <span class="notice">Illustrative claims, invented for this prototype — not real patents.</span>
+  </header>
+
+  <h2>Verdicts at a glance</h2>
+  <div class="panel"><table class="matrix" id="matrix"></table></div>
+
+  <h2>Claim store</h2>
+  <div class="grid3" id="claims"></div>
+
+  <h2>The similarity blind spot</h2>
+  <div class="panel" id="blind"></div>
+
+  <h2>Compound reports</h2>
+  <div id="compounds"></div>
+
+  <footer id="footer">
+    <p><strong>Search results for counsel, not a legal opinion.</strong>
+      The claims are illustrative and invented for this prototype; they are not real patents and the patent
+      numbers are placeholders. Literal scope only: no doctrine of equivalents, no salt, tautomer or
+      stereoisomer normalization. Unspecified core positions are read as hydrogen. No coverage guarantee:
+      claims here are hand-encoded, and extraction accuracy is not tested. Design-around candidates are not
+      assessed for synthetic accessibility or retained potency.</p>
+    <p id="gen"></p>
+  </footer>
+</main>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("data").textContent);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const $ = id => document.getElementById(id);
+  const claimById = Object.fromEntries(D.claims.map(c => [c.claim_id, c]));
+  const statusPill = c => `<span class="pill ${c.status === "Granted" ? "granted" : "pending"}">${esc(c.status)}</span>`;
+  const verdictPill = v => v.inside ? `<span class="pill in">INSIDE</span>`
+    : v.failure_rank === 3 ? `<span class="pill out">outside · proviso</span>`
+    : v.core_matched ? `<span class="pill out">outside</span>` : `<span class="pill na">no core</span>`;
+  const assignText = v => Object.entries(v.assignment).map(([p, lab]) =>
+    (v.open_ended || []).includes(p) ? `${p} = ${v.fragments[p].replace(/^\*/, "")} (open-ended)` : `${p} = ${lab}`).join(", ");
+
+  // Verdict matrix
+  $("matrix").innerHTML =
+    `<tr><th>Compound</th><th>Demonstrates</th>${D.claims.map(c => `<th>${c.claim_id}</th>`).join("")}<th class="num">Best sim. to examples</th></tr>` +
+    D.compounds.map(c => `<tr><td><a href="#${c.id}">${c.id}</a></td><td>${esc(c.demonstrates)}</td>` +
+      c.verdicts.map(v => `<td>${verdictPill(v)}</td>`).join("") +
+      `<td class="num">${c.best_similarity_to_examples.toFixed(3)}</td></tr>`).join("");
+
+  // Claim cards
+  $("claims").innerHTML = D.claims.map(c => {
+    const counts = Object.entries(c.option_counts).map(([p, n]) => `${p}: ${n}`).join(" × ");
+    let combos = `${c.label_combinations.toLocaleString()}`;
+    if (c.label_combinations !== c.raw_combinations) combos += ` <span class="sub">(of ${c.raw_combinations} before provisos)</span>`;
+    if (c.open_ended) combos += `<br><span class="sub">label combinations; unbounded in molecules</span>`;
+    return `<div class="panel">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
+        <h3>${esc(c.claim_id)} · ${esc(c.title)}</h3>${statusPill(c)}</div>
+      <div class="sub">${esc(c.patent)}, claim ${c.claim_number}</div>
+      <p style="font-size:13px">${esc(c.core_display)}</p>
+      <div class="smi">${esc(c.core_smarts)}</div>
+      <dl class="kv">
+        <dt>Options</dt><dd>${counts}</dd>
+        <dt>Combinations</dt><dd>${combos}</dd>
+        <dt>Jurisdiction</dt><dd>${esc(c.jurisdiction)}</dd>
+        <dt>Expiry</dt><dd>${esc(c.expiry)}</dd>
+      </dl>
+      ${Object.entries(c.r_groups).map(([p, opts]) => `<div class="opts"><b>${p}</b>: ${opts.map(esc).join(", ")}</div>`).join("")}
+      <div style="font-size:12.5px;color:var(--muted);margin-top:6px">Provisos</div>
+      ${c.provisos.length ? `<ul class="provisos">${c.provisos.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<div style="font-size:13px">None</div>`}
+      <p class="sub" style="margin-top:8px">${esc(c.note)}</p>
+    </div>`;
+  }).join("");
+
+  // Blind spot
+  const B = D.blind_spot, pct = x => `${(x * 100).toFixed(1)}%`;
+  $("blind").innerHTML = `<div class="blind">
+      <div><div class="mol">${B.query_svg}</div><div class="smi" style="margin-top:4px">${esc(B.query)}</div></div>
+      <div>
+        <p>Tanimoto similarity (Morgan, radius 2, 2048 bits) of the query to the four compounds the claim-1
+           patent exemplifies, against a typical ${B.cutoff.toFixed(2)} screening cutoff.</p>
+        <div class="bars">
+          ${B.examples.map((e, i) => `<div class="barrow" title="${esc(e.smiles)}"><span class="smi">example ${i + 1}</span>
+            <div class="track"><div class="fill" style="width:${pct(e.similarity)}"></div>
+            <div class="cut" style="left:${pct(B.cutoff)}"></div></div>
+            <span class="num mono">${e.similarity.toFixed(3)}</span></div>`).join("")}
+          <div class="barrow"><span></span><div style="position:relative;height:14px">
+            <span class="cutlabel" style="position:absolute;left:${pct(B.cutoff)};transform:translateX(-50%)">cutoff ${B.cutoff.toFixed(2)}</span></div><span></span></div>
+        </div>
+        <div class="callout"><strong>Similarity search: no hit</strong> (best ${B.best.toFixed(3)}).
+          <strong>Membership engine: INSIDE ${esc(B.verdict.claim_id)}</strong>, ${esc(assignText(B.verdict))} —
+          both values the claim lists explicitly.</div>
+      </div></div>`;
+
+  // Compound reports
+  $("compounds").innerHTML = D.compounds.map(c => {
+    const covered = c.inside_claims.length;
+    const head = covered ? `<span class="pill in">inside ${c.inside_claims.join(", ")}</span>` : `<span class="pill out">clear of all claims</span>`;
+    const rows = c.verdicts.map(v => {
+      const cl = claimById[v.claim_id];
+      const detail = v.inside ? `<span class="assign">${esc(assignText(v))}</span>` : `<span class="verdict-reason">${esc(v.reason)}</span>`;
+      return `<tr><td><b>${v.claim_id}</b><br><span class="sub">${esc(cl.title)}</span></td><td>${verdictPill(v)}</td>
+        <td>${detail}</td><td>${statusPill(cl)}<br><span class="sub">${esc(cl.jurisdiction)} · exp. ${esc(cl.expiry)}</span></td></tr>`;
+    }).join("");
+    const da = c.design_around.length ? `
+      <h3 style="margin-top:14px">Design-around: nearest single-step analogs outside every claim</h3>
+      <p class="caveat">${esc(D.design_around_caveat)}</p>
+      <table class="da"><tr><th>#</th><th>Structure</th><th>Transform</th><th>SMILES</th><th class="num">Tanimoto to parent</th></tr>
+      ${c.design_around.map((d, i) => `<tr><td>${i + 1}</td><td><div class="mol">${d.svg}</div></td><td>${esc(d.transform)}</td>
+        <td class="smi">${esc(d.smiles)}</td><td class="num mono">${d.similarity.toFixed(3)}</td></tr>`).join("")}
+      </table>` : "";
+    return `<details id="${c.id}" ${c.id === "cmp1" ? "open" : ""}>
+      <summary><b>${c.id}</b> ${head} <span style="color:var(--muted)">${esc(c.demonstrates)}</span></summary>
+      <div class="cbody">
+        <div class="chead">
+          <div><div class="mol">${c.svg}</div><div class="smi" style="margin-top:4px">${esc(c.smiles)}</div>
+            <div class="sub">Best similarity to claim-1 examples: ${c.best_similarity_to_examples.toFixed(3)}</div></div>
+          <div><table><tr><th>Claim</th><th>Verdict</th><th>Why</th><th>Legal status</th></tr>${rows}</table></div>
+        </div>${da}
+      </div></details>`;
+  }).join("");
+
+  $("gen").textContent = `Generated ${D.generated} by export.py + build.py. ${D.disclaimer}`;
+})();
+</script>
+</body>
+</html>

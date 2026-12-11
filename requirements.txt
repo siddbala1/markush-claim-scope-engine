@@ -1,0 +1,7 @@
+# Verified against these versions on macOS, Python 3.9.6.
+# If `pip install rdkit` fails on your platform: conda install -c conda-forge rdkit
+rdkit==2025.9.2
+jupyter==1.1.1
+notebook==7.5.8
+matplotlib==3.9.4
+anthropic==0.75.0

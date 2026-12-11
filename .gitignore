@@ -1,0 +1,22 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Secrets
+.env
+
+# Generated output: run export.py then build.py to produce these
+demo_data.json
+index.html
+
+# Private working notes, not part of the submission
+FINALIZE.md.pdf
