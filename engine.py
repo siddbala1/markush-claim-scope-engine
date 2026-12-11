@@ -259,8 +259,23 @@ def _canonical(smiles: str) -> str:
     return Chem.MolToSmiles(mol) if mol is not None else smiles
 
 
-def check_claim(smiles: str, claim: Claim) -> Verdict:
-    """Is ``smiles`` inside ``claim``? Returns a Verdict with the explanation."""
+class UnverifiedClaimError(RuntimeError):
+    """Raised when a model-drafted, unverified claim is used to decide membership."""
+
+
+def check_claim(smiles: str, claim: Claim, allow_unverified: bool = False) -> Verdict:
+    """Is ``smiles`` inside ``claim``? Returns a Verdict with the explanation.
+
+    A claim drafted by a model (``verified=False``; see extract.py) is refused
+    unless ``allow_unverified=True``, so a draft cannot quietly become a verdict.
+    """
+    if not getattr(claim, "verified", True) and not allow_unverified:
+        raise UnverifiedClaimError(
+            f"{claim.claim_id} was drafted by {claim.drafted_by or 'a model'} on "
+            f"{claim.drafted_on or 'an unknown date'} and has not been verified by a "
+            f"human. Verify it against the claim text, set verified=True, or pass "
+            f"allow_unverified=True to evaluate it anyway."
+        )
     mol = prepare(smiles)
     base = dict(claim_id=claim.claim_id, status=claim.status,
                 jurisdiction=claim.jurisdiction, expiry=claim.expiry,
@@ -288,9 +303,9 @@ def check_claim(smiles: str, claim: Claim) -> Verdict:
                    fragments=fragments, reason=reason, failure_rank=rank, **base)
 
 
-def check_all(smiles: str, claims=None) -> list:
+def check_all(smiles: str, claims=None, allow_unverified: bool = False) -> list:
     """Verdicts for ``smiles`` against every claim in ``claims`` (default: all)."""
-    return [check_claim(smiles, c) for c in (claims or CLAIMS)]
+    return [check_claim(smiles, c, allow_unverified) for c in (claims or CLAIMS)]
 
 
 def inside_any(smiles: str, claims=None) -> bool:

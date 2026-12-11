@@ -73,6 +73,9 @@ class Claim:
     jurisdiction: str = "US"
     expiry: str = ""
     note: str = ""
+    verified: bool = True        # False for a record drafted by a model (extract.py)
+    drafted_by: str = ""         # model name, when drafted rather than hand-encoded
+    drafted_on: str = ""
 
     def __post_init__(self):
         self.core = Chem.MolFromSmarts(self.core_smarts)
