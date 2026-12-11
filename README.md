@@ -1,7 +1,8 @@
 # Markush Claim-Scope Engine
 
 Decides whether a given molecule falls inside a patent claim that covers a whole family of
-molecules, and explains the verdict position by position.
+molecules, and explains the verdict position by position. Eight invented claims, a lookup
+for your own molecule or claim text, and a design-around search.
 
 ## The problem
 
@@ -51,12 +52,26 @@ absent core. This is a more useful answer than silence.
 product back through the engine, and ranks those that clear every claim by how close they
 stay to the original.
 
+**Lookup, for your own input.** `search.py` and `serve.py` take a molecule as SMILES or the
+text of a claim. If no stored claim covers the molecule, the answer distinguishes two cases
+that look identical in most tools: the engine knows this chemical family and the compound
+falls outside it, or the store has no claim for this family at all and the question was
+never really asked. The second reports plainly that the claim is not in the database yet.
+
+**Claim drafting.** `extract.py` has Claude draft a structured claim record from claim text.
+Drafts are stamped unverified, and the engine refuses to rule on an unverified claim unless
+told to explicitly.
+
 ## What it does not do
 
-- **The three claims are invented and hand-encoded.** They are not real patents, and the
-  patent numbers are obvious placeholders. Nothing here demonstrates extraction accuracy or
+- **All eight claims are invented and hand-encoded.** They are not real patents, and the
+  patent numbers are obvious placeholders. The store is larger than it was, but a larger
+  invented store is still an invented store: nothing here demonstrates extraction accuracy or
   coverage of a real patent corpus. Reading claims out of patent text and verifying them at
   scale is the actual bottleneck in a working system, and this prototype does not address it.
+- **A compound no stored claim covers has not been cleared.** With eight claims, almost every
+  real molecule falls outside all of them, and that fact carries no information. The lookup
+  says so rather than letting the negative read as a result.
 - Literal scope only. No doctrine of equivalents, no prodrugs, no metabolites.
 - No salt, tautomer, or stereochemistry normalization.
 - Design-around candidates are ranked by structural similarity alone. Synthetic accessibility
@@ -79,8 +94,14 @@ python3 -m venv .venv
 Then:
 
 - Open `index.html` in a browser for the demo report.
+- Look up your own molecule or claim in a browser: `.venv/bin/python serve.py`, then open
+  <http://127.0.0.1:8000>. It binds to localhost only.
+- Or from the terminal: `.venv/bin/python search.py` for a prompt, or
+  `.venv/bin/python search.py "CC(C)c1ccnc(Nc2ccc(F)cc2)n1"`
 - Run the walkthrough: `.venv/bin/jupyter notebook notebook.ipynb`
-- Test a single compound: `.venv/bin/python engine.py "CC(C)c1ccnc(Nc2ccc(F)cc2)n1"`
+- Test a single compound against every claim: `.venv/bin/python engine.py "<SMILES>"`
+- Draft a claim record with Claude (needs `ANTHROPIC_API_KEY`):
+  `.venv/bin/python extract.py --roundtrip`
 
 `index.html` and `demo_data.json` are generated output and are not committed. Run `export.py`
 then `build.py` to produce them; `build.py` will tell you if the data file is missing.
@@ -95,11 +116,16 @@ After installing, these are the numbers a working setup produces.
 
 | Check | Expected |
 |---|---|
-| `test_engine.py` | 13/13 membership cases pass, exits 0 |
+| `test_engine.py` | 40/40 checks pass, exits 0 |
+| — of which the core membership cases | 13/13 |
 | Blind spot, best similarity to the four exemplified compounds | 0.370 (below the 0.70 cutoff) |
 | Blind spot, engine verdict | INSIDE claim 1, R1 = R3 = morpholin-4-yl |
 | Design-around from the claim-1 lead | 8 candidates reported, best 0.895 (cyclopropyl → cyclopentyl) |
-| `export.py`, compounds cmp1–cmp5 | inside 1, 1, 0, 1, 0 claims respectively |
+| `export.py`, compounds cmp1–cmp11 | inside 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0 claims respectively |
+
+The blind-spot and design-around numbers are unchanged from when the store held three
+claims. Adding five more claims did not disturb them, which is the point of keeping them in
+the suite.
 
 ## How it works
 
@@ -118,7 +144,12 @@ explanation. If none does, the most informative failure is reported.
 
 Nothing is ever enumerated. Claim 3's R1 is an open-ended definition — "C₁–C₆ alkyl
 optionally substituted with 1–3 halogen or hydroxy" — whose member set is unbounded, yet
-membership in it is still decided by a rule applied to the one molecule in hand.
+membership in it is still decided by a rule applied to the one molecule in hand. Claims 5
+and 8 carry a second such definition, over saturated rings.
+
+Across the eight claims this is 120 listed group options and 434 permitted combinations of
+option labels, three of which stand for unbounded sets of molecules. The engine evaluates
+none of them.
 
 ## Scope decisions
 
@@ -129,26 +160,36 @@ core would be wrongly reported as inside, and claim 3's R2 could be read off the
 position, producing a correct-looking verdict with the wrong explanation. This rule was added
 during the build; it is not in the original specification.
 
-**Three claim types, each exercising a different hard case:**
+**Eight claims, each exercising something different:**
 
-| Claim | Type | What it exercises |
-|---|---|---|
-| C1 | Plain list, no provisos | Core matching and fragment-vs-group comparison |
-| C2 | Inter-position provisos | Combinations excluded even when every substituent is permitted |
-| C3 | Open-ended group, pending | Membership in an unbounded set, decided by rule |
+| Claim | Scaffold | Status | What it exercises |
+|---|---|---|---|
+| C1 | 2-anilinopyrimidine | Granted, US | Plain list; core matching and fragment-vs-group comparison |
+| C2 | 4-aminopyrazolo[3,4-d]pyrimidine | Granted, US | Two inter-position provisos |
+| C3 | 4-anilinoquinazoline | Pending, US | Open-ended alkyl definition, unbounded member set |
+| C4 | 1,3-diaryl urea | Granted, US | A proviso on an unrelated scaffold |
+| C5 | 2-aminothiazole-5-carboxamide | Granted, EP | A second open-ended definition, over rings; non-US |
+| C6 | benzimidazole | **Expired**, US | Status as part of the answer |
+| C7 | indole-3-carboxamide | Pending, US | Two provisos at once |
+| C8 | benzenesulfonamide | Granted, JP | A wide, shallow claim on a very common scaffold |
 
-C3 is also marked pending rather than granted, because legal status belongs to the individual
-claim, not the patent. The active claim is the unit of analysis.
+Legal status belongs to the individual claim, not the patent, so it is stored per claim. C6
+is expired: a compound inside it is inside it, and free to practise. Reporting the verdict
+and the status separately is deliberate — collapsing them would throw away the distinction
+between "not covered" and "covered by something that has lapsed".
 
 ## Repository layout
 
 | File | Role |
 |---|---|
-| `claims.py` | The three invented claims as structured records |
+| `claims.py` | The eight invented claims as structured records |
 | `engine.py` | Membership check; `check_claim` is the entry point |
 | `design_around.py` | 21 medicinal-chemistry edits, filtered through the engine |
-| `test_engine.py` | 13 membership cases, the blind-spot proof, design-around check |
-| `export.py` | Runs the engine over 5 demo compounds → `demo_data.json` |
+| `test_engine.py` | 40 checks: membership, the unverified-claim guard, lookup, blind spot, design-around |
+| `search.py` | Lookup for your own molecule or claim text |
+| `serve.py` | The same lookup as a local web app, standard library only |
+| `extract.py` | Claude drafts a claim record from claim text; drafts are unverified |
+| `export.py` | Runs the engine over 11 demo compounds → `demo_data.json` |
 | `build.py` | Injects that data into `page_shell.html` → `index.html` |
 | `page_shell.html` | Report template with a `__DATA__` placeholder |
 | `notebook.ipynb` | Walkthrough with structure drawings, outputs saved |
@@ -178,6 +219,16 @@ extraction code was written, rather than being rediscovered through debugging.
 The hydrogen rule in the Scope decisions section above came out of the build itself. It was
 not in the specification. It surfaced as a question about what an unnamed core position
 means, and it turned out to change verdicts.
+
+## Adding to the claim store
+
+Claims live in `claims.py` as `Claim` records. Adding one by hand means writing the core
+SMARTS with numbered attachment points, the permitted-group list per position, and any
+provisos as callables over the label assignment. `extract.py` can draft that record from
+claim text with Claude, but a drafted record arrives `verified=False` and the engine will
+not rule on it until a human has checked it against the text and said so. That refusal is
+deliberate: drafting is easy and verification is not, and the gap between them is where a
+tool like this would do real damage if it pretended otherwise.
 
 ## License
 

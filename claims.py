@@ -209,6 +209,82 @@ SUBSTITUTED_ALKYL = RGroupOption(
 
 ARYL_LABELS = {"phenyl", "4-fluorophenyl", "4-chlorophenyl", "4-methoxyphenyl", "4-methylphenyl"}
 
+# --- further shared options, used by claims 4-8 ----------------------------
+
+TERT_BUTYL = _opt("tert-butyl", "[#0][CX4]([CH3])([CH3])[CH3]")
+CYCLOPENTYL = _opt("cyclopentyl", "[#0][CX4H1]1[CH2][CH2][CH2][CH2]1")
+CYCLOHEXYL = _opt("cyclohexyl", "[#0][CX4H1]1[CH2][CH2][CH2][CH2][CH2]1")
+TRIFLUOROMETHYL = _opt("trifluoromethyl", "[#0][CX4](F)(F)F")
+METHOXY = _opt("methoxy", "[#0]O[CH3]")
+ETHOXY = _opt("ethoxy", "[#0]O[CH2][CH3]")
+TRIFLUOROMETHOXY = _opt("trifluoromethoxy", "[#0]O[CX4](F)(F)F")
+BROMO = _opt("bromo", "[#0]Br")
+NITRO = _opt("nitro", "[#0][NX3](=O)=O")
+ACETYL = _opt("acetyl", "[#0]C(=O)[CH3]")
+CARBAMOYL = _opt("carbamoyl", "[#0]C(=O)[NH2]")
+METHYLSULFONYL = _opt("methylsulfonyl", "[#0]S(=O)(=O)[CH3]")
+DIMETHYLAMINO = _opt("dimethylamino", "[#0]N([CH3])[CH3]")
+PYRROLIDINO = _opt("pyrrolidin-1-yl", "[#0]N1[CH2][CH2][CH2][CH2]1")
+AZETIDINO = _opt("azetidin-1-yl", "[#0]N1[CH2][CH2][CH2]1")
+PIPERAZINO = _opt("piperazin-1-yl", "[#0]N1[CH2][CH2][NH][CH2][CH2]1")
+THIOMORPHOLINO = _opt("thiomorpholin-4-yl", "[#0]N1[CH2][CH2]S[CH2][CH2]1")
+TETRAHYDROPYRANYL = _opt("tetrahydro-2H-pyran-4-yl", "[#0][CX4H1]1[CH2][CH2]O[CH2][CH2]1")
+BENZYL = _opt("benzyl", "[#0][CH2]c1[cH][cH][cH][cH][cH]1")
+PYRIDIN_4_YL = _opt("pyridin-4-yl", "[#0]c1[cH][cH]n[cH][cH]1")
+PYRIDIN_2_YL = _opt("pyridin-2-yl", "[#0]c1n[cH][cH][cH][cH]1")
+THIOPHEN_2_YL = _opt("thiophen-2-yl", "[#0]c1[cH][cH][cH]s1")
+FURAN_2_YL = _opt("furan-2-yl", "[#0]c1[cH][cH][cH]o1")
+ME2_PHENYL = _opt("2-methylphenyl", "[#0]c1c([CH3])[cH][cH][cH][cH]1")
+CL3_PHENYL = _opt("3-chlorophenyl", "[#0]c1[cH]c(Cl)[cH][cH][cH]1")
+CF3_PHENYL = _opt("4-(trifluoromethyl)phenyl", "[#0]c1[cH][cH]c([CX4](F)(F)F)[cH][cH]1")
+DICL_PHENYL = _opt("3,4-dichlorophenyl", "[#0]c1[cH]c(Cl)c(Cl)[cH][cH]1")
+THIAZOL_2_YL = _opt("1,3-thiazol-2-yl", "[#0]c1n[cH][cH]s1")
+
+
+def _is_small_saturated_ring(mol) -> bool:
+    """A saturated monocyclic 3-7 ring, with at most one ring O or N.
+
+    The second open-ended definition in the store. Like the alkyl rule, its
+    member set is unbounded in substitution patterns the list could not spell
+    out, and membership in it is still decided by rule.
+    """
+    ring_info = mol.GetRingInfo()
+    if ring_info.NumRings() != 1:
+        return False
+    ring = ring_info.AtomRings()[0]
+    if not 3 <= len(ring) <= 7:
+        return False
+    heteroatoms = 0
+    attached_in_ring = False
+    for atom in mol.GetAtoms():
+        z = atom.GetAtomicNum()
+        if z == 0:
+            nbrs = atom.GetNeighbors()
+            attached_in_ring = len(nbrs) == 1 and nbrs[0].GetIdx() in ring
+            continue
+        if atom.GetIsAromatic():
+            return False
+        if atom.GetIdx() not in ring:
+            return False                      # ring only: no pendant atoms
+        if z == 6:
+            if atom.GetHybridization() != Chem.HybridizationType.SP3:
+                return False
+        elif z in (7, 8):
+            heteroatoms += 1
+        else:
+            return False
+    return attached_in_ring and heteroatoms <= 1
+
+
+SMALL_SATURATED_RING = RGroupOption(
+    label="C3-C7 saturated ring",
+    smarts="",
+    open_ended=True,
+    predicate=_is_small_saturated_ring,
+    predicate_text="a saturated 3- to 7-membered monocyclic ring, optionally containing "
+                   "one ring oxygen or nitrogen",
+)
+
 
 # ---------------------------------------------------------------------------
 # The three claims
@@ -282,5 +358,129 @@ CLAIM_3 = Claim(
     note="Open-ended R1: unbounded in molecules, decidable by rule.",
 )
 
-CLAIMS = [CLAIM_1, CLAIM_2, CLAIM_3]
+CLAIM_4 = Claim(
+    claim_id="C4",
+    patent="DEMO-0000004 (illustrative)",
+    claim_number=1,
+    title="1,3-Diaryl ureas",
+    core_smarts="[*:1]c1ccc(NC(=O)Nc2cccc([*:2])c2)cc1",
+    core_name="1,3-diaryl urea",
+    core_display="Urea joining a 4-(R1)-phenyl group to a 3-(R2)-phenyl group.",
+    r_groups={
+        "R1": [CHLORO, FLUORO, BROMO, METHYL, TRIFLUOROMETHYL, METHOXY,
+               TRIFLUOROMETHOXY, MORPHOLINO, H],
+        "R2": [TRIFLUOROMETHYL, CHLORO, FLUORO, METHYL, METHOXY, CYANO,
+               METHYLSULFONYL, H],
+    },
+    provisos=[
+        Proviso(
+            text="provided that R1 and R2 are not both hydrogen",
+            check=lambda a: not (a.get("R1") == "hydrogen" and a.get("R2") == "hydrogen"),
+        ),
+    ],
+    status="Granted",
+    jurisdiction="US",
+    expiry="2031-07-22",
+    note="A second family with a proviso, on a scaffold unrelated to claims 1-3.",
+)
+
+CLAIM_5 = Claim(
+    claim_id="C5",
+    patent="DEMO-0000005 (illustrative)",
+    claim_number=1,
+    title="2-Anilino-1,3-thiazole-5-carboxamides",
+    core_smarts="[*:1]Nc1ncc(C(=O)N[*:2])s1",
+    core_name="2-amino-1,3-thiazole-5-carboxamide",
+    core_display="1,3-Thiazole carrying an R1-amino group at C2 and an R2 carboxamide at C5.",
+    r_groups={
+        "R1": [PHENYL, ME2_PHENYL, CL3_PHENYL, F_PHENYL, PYRIDIN_2_YL, METHYL, H],
+        "R2": [SMALL_SATURATED_RING, CYCLOPROPYL, METHYL, ETHYL, PHENYL, BENZYL, H],
+    },
+    provisos=[
+        Proviso(
+            text="provided that when R1 is hydrogen, R2 is not hydrogen",
+            check=lambda a: not (a.get("R1") == "hydrogen" and a.get("R2") == "hydrogen"),
+        ),
+    ],
+    status="Granted",
+    jurisdiction="EP",
+    expiry="2035-09-14",
+    note="Second open-ended group, and the only non-US claim in the store.",
+)
+
+CLAIM_6 = Claim(
+    claim_id="C6",
+    patent="DEMO-0000006 (illustrative, lapsed)",
+    claim_number=1,
+    title="1,2-Disubstituted benzimidazoles",
+    core_smarts="[*:1]n1c([*:2])nc2ccccc21",
+    core_name="benzimidazole",
+    core_display="Benzimidazole bearing R1 on N1 and R2 at C2; the fused benzo ring is "
+                 "unsubstituted.",
+    r_groups={
+        "R1": [METHYL, ETHYL, BENZYL, CYCLOPROPYL, PHENYL, H],
+        "R2": [CYCLOPROPYL, CYCLOPENTYL, METHYL, TRIFLUOROMETHYL, PHENYL, PYRIDIN_4_YL,
+               THIOPHEN_2_YL, FURAN_2_YL, AMINO, H],
+    },
+    provisos=[],
+    status="Expired",
+    jurisdiction="US",
+    expiry="2024-01-30",
+    note="Expired. A compound inside an expired claim is inside it and free to practise: "
+         "status is part of the answer, not a footnote.",
+)
+
+CLAIM_7 = Claim(
+    claim_id="C7",
+    patent="DEMO-0000007 (illustrative, application)",
+    claim_number=1,
+    title="1-Substituted indole-3-carboxamides",
+    core_smarts="[*:1]n1cc(C(=O)N[*:2])c2ccccc21",
+    core_name="indole-3-carboxamide",
+    core_display="Indole bearing R1 on N1 and an R2 carboxamide at C3; the benzo ring is "
+                 "unsubstituted.",
+    r_groups={
+        "R1": [METHYL, ETHYL, ISOPROPYL, CYCLOPROPYL, BENZYL, H],
+        "R2": [TETRAHYDROPYRANYL, CYCLOHEXYL, CYCLOPENTYL, TERT_BUTYL, PHENYL,
+               PYRIDIN_4_YL, METHYL, H],
+    },
+    provisos=[
+        Proviso(
+            text="provided that when R1 is hydrogen, R2 is not methyl",
+            check=lambda a: not (a.get("R1") == "hydrogen" and a.get("R2") == "methyl"),
+        ),
+        Proviso(
+            text="provided that R1 and R2 are not both aryl",
+            check=lambda a: not (a.get("R1") in ARYL_LABELS and a.get("R2") in ARYL_LABELS),
+        ),
+    ],
+    status="Pending",
+    jurisdiction="US",
+    expiry="2045-08-19 (if granted)",
+    note="Two provisos on one claim, one of them shared in form with claim 2.",
+)
+
+CLAIM_8 = Claim(
+    claim_id="C8",
+    patent="DEMO-0000008 (illustrative)",
+    claim_number=1,
+    title="4-Substituted benzenesulfonamides",
+    core_smarts="[*:1]c1ccc(S(=O)(=O)N[*:2])cc1",
+    core_name="benzenesulfonamide",
+    core_display="Benzenesulfonamide with R1 at the para position and R2 on the "
+                 "sulfonamide nitrogen.",
+    r_groups={
+        "R1": [METHYL, CHLORO, FLUORO, BROMO, ACETYL, AMINO, NITRO, TRIFLUOROMETHYL,
+               METHOXY, H],
+        "R2": [SMALL_SATURATED_RING, METHYL, ETHYL, ISOPROPYL, PHENYL, PYRIDIN_2_YL,
+               THIAZOL_2_YL, H],
+    },
+    provisos=[],
+    status="Granted",
+    jurisdiction="JP",
+    expiry="2033-02-07",
+    note="Large plain list on a small, very common scaffold: a wide, shallow claim.",
+)
+
+CLAIMS = [CLAIM_1, CLAIM_2, CLAIM_3, CLAIM_4, CLAIM_5, CLAIM_6, CLAIM_7, CLAIM_8]
 CLAIMS_BY_ID = {c.claim_id: c for c in CLAIMS}

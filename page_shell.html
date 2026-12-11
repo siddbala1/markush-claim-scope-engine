@@ -43,6 +43,7 @@
   .na { color: var(--na); background: var(--na-bg); }
   .granted { color: var(--accent); background: var(--soft); }
   .pending { color: var(--muted); background: var(--soft); border: 1px dashed var(--line); }
+  .expired { color: var(--na); background: var(--na-bg); text-decoration: line-through; }
   table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-size: 12px; color: var(--muted); font-weight: 600; }
@@ -79,8 +80,18 @@
   .da td .mol { width: 210px; }
   .da td { vertical-align: middle; }
   .caveat { font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
-  .matrix td, .matrix th { text-align: center; }
-  .matrix td:first-child, .matrix th:first-child, .matrix td:nth-child(2), .matrix th:nth-child(2) { text-align: left; }
+  .scroll { overflow-x: auto; }
+  .matrix { min-width: 640px; }
+  .matrix td, .matrix th { text-align: center; padding: 6px 4px; }
+  .matrix td:first-child, .matrix th:first-child,
+  .matrix td:nth-child(2), .matrix th:nth-child(2) { text-align: left; padding-right: 10px; }
+  .mk { display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 50%;
+        font-size: 11px; font-weight: 700; }
+  .mk.i { color: var(--in); background: var(--in-bg); }
+  .mk.o { color: var(--out); background: var(--out-bg); }
+  .mk.n { color: var(--na); background: transparent; }
+  .legend { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; gap: 14px;
+            flex-wrap: wrap; }
   footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
   footer strong { color: var(--ink); }
 </style>
@@ -91,12 +102,18 @@
     <h1>Markush claim-scope engine</h1>
     <p class="lede">Freedom-to-operate asks whether a compound is <em>inside</em> an active claim. Similarity
       search answers a different question: which drawn examples it resembles. This report runs the membership
-      engine over five demo compounds and explains every verdict R-group by R-group.</p>
+      engine over <span id="ncomp"></span> demo compounds and explains every verdict R-group
+      by R-group.</p>
     <span class="notice">Illustrative claims, invented for this prototype — not real patents.</span>
   </header>
 
   <h2>Verdicts at a glance</h2>
-  <div class="panel"><table class="matrix" id="matrix"></table></div>
+  <div class="panel"><div class="scroll"><table class="matrix" id="matrix"></table></div>
+    <div class="legend">
+      <span><span class="mk i">I</span> inside the claim</span>
+      <span><span class="mk o">o</span> outside, scaffold recognised</span>
+      <span><span class="mk n">&middot;</span> claim's scaffold not present</span>
+    </div></div>
 
   <h2>Claim store</h2>
   <div class="grid3" id="claims"></div>
@@ -125,7 +142,8 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const $ = id => document.getElementById(id);
   const claimById = Object.fromEntries(D.claims.map(c => [c.claim_id, c]));
-  const statusPill = c => `<span class="pill ${c.status === "Granted" ? "granted" : "pending"}">${esc(c.status)}</span>`;
+  const statusClass = s => s === "Granted" ? "granted" : s === "Expired" ? "expired" : "pending";
+  const statusPill = c => `<span class="pill ${statusClass(c.status)}">${esc(c.status)}</span>`;
   const verdictPill = v => v.inside ? `<span class="pill in">INSIDE</span>`
     : v.failure_rank === 3 ? `<span class="pill out">outside · proviso</span>`
     : v.core_matched ? `<span class="pill out">outside</span>` : `<span class="pill na">no core</span>`;
@@ -133,11 +151,15 @@
     (v.open_ended || []).includes(p) ? `${p} = ${v.fragments[p].replace(/^\*/, "")} (open-ended)` : `${p} = ${lab}`).join(", ");
 
   // Verdict matrix
+  const mark = v => v.inside ? `<span class="mk i" title="inside">I</span>`
+    : v.core_matched ? `<span class="mk o" title="outside: ${esc(v.reason)}">o</span>`
+    : `<span class="mk n" title="scaffold not present">\u00b7</span>`;
   $("matrix").innerHTML =
-    `<tr><th>Compound</th><th>Demonstrates</th>${D.claims.map(c => `<th>${c.claim_id}</th>`).join("")}<th class="num">Best sim. to examples</th></tr>` +
+    `<tr><th>Compound</th><th>Demonstrates</th>${D.claims.map(c => `<th title="${esc(c.title)}">${c.claim_id}</th>`).join("")}<th class="num">Best sim.</th></tr>` +
     D.compounds.map(c => `<tr><td><a href="#${c.id}">${c.id}</a></td><td>${esc(c.demonstrates)}</td>` +
-      c.verdicts.map(v => `<td>${verdictPill(v)}</td>`).join("") +
+      c.verdicts.map(v => `<td>${mark(v)}</td>`).join("") +
       `<td class="num">${c.best_similarity_to_examples.toFixed(3)}</td></tr>`).join("");
+  $("ncomp").textContent = D.compounds.length;
 
   // Claim cards
   $("claims").innerHTML = D.claims.map(c => {
