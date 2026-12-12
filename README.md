@@ -114,7 +114,8 @@ Then:
 
 - Open `index.html` in a browser for the demo report.
 - Look up your own molecule or claim in a browser: `.venv/bin/python serve.py`, then open
-  <http://127.0.0.1:8000>. It binds to localhost only.
+  <http://127.0.0.1:8000>. It binds to localhost only, and serves the demo report at
+  `/report` once `index.html` has been generated.
 - Or from the terminal: `.venv/bin/python search.py` for a prompt, or
   `.venv/bin/python search.py "CC(C)c1ccnc(Nc2ccc(F)cc2)n1"`
 - Run the walkthrough: `.venv/bin/jupyter notebook notebook.ipynb`

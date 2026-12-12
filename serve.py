@@ -47,83 +47,138 @@ PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Markush claim lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
 <style>
  :root {
-   --bg:#fbfbf9; --panel:#fff; --ink:#1d2126; --muted:#5d6670; --line:#e3e4e0; --soft:#f2f3ef;
-   --in:#a3341f; --in-bg:#fbeae6; --out:#2f6b3d; --out-bg:#e7f2e9; --na:#6c737b; --na-bg:#eef0f1;
-   --accent:#2f5a8a; --mol:#fff;
-   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+   --paper:#f1f4f6; --panel:#fff; --panel-2:#f8fafb;
+   --ink:#111b21; --ink-2:#4a565f; --ink-3:#78848d;
+   --rule:#dde4e8; --rule-2:#c6d0d6;
+   --blue:#1b3a5c; --blue-2:#2f5a8a; --blue-soft:#e8eef4;
+   --in:#ac241b; --in-bg:#fbe9e6; --out:#1d6648; --out-bg:#e2f0e9;
+   --na:#697681; --na-bg:#eceff1; --amber:#825400; --amber-bg:#fbf0d9;
+   --mol:#fff;
+   --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+   --serif:"Newsreader",Iowan Old Style,Georgia,"Times New Roman",serif;
+   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+   --shadow:0 1px 2px rgba(17,27,33,.05),0 8px 24px -16px rgba(17,27,33,.25);
  }
  @media (prefers-color-scheme:dark){ :root{
-   --bg:#15181b; --panel:#1c2024; --ink:#e5e7e9; --muted:#9aa3ab; --line:#2e3439; --soft:#23282d;
-   --in:#f0907a; --in-bg:#3a221d; --out:#8fd19e; --out-bg:#1d3223; --na:#9aa3ab; --na-bg:#262b30;
-   --accent:#8ab4e6; --mol:#f4f4f1; } }
+   --paper:#10171c; --panel:#18212a; --panel-2:#1d2832;
+   --ink:#e7edf1; --ink-2:#a9b7c1; --ink-3:#7d8c97;
+   --rule:#27333d; --rule-2:#33434f;
+   --blue:#8db6e4; --blue-2:#8db6e4; --blue-soft:#1d2b3a;
+   --in:#f39880; --in-bg:#3b221c; --out:#83d2a6; --out-bg:#16322a;
+   --na:#93a2ad; --na-bg:#222d36; --amber:#e2b776; --amber-bg:#342916;
+   --mol:#f3f5f4; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -16px rgba(0,0,0,.8); } }
  *{box-sizing:border-box}
- body{margin:0;background:var(--bg);color:var(--ink);
-   font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
- main{max-width:860px;margin:0 auto;padding:28px 20px 48px}
- h1{font-size:21px;margin:0 0 4px;letter-spacing:-.01em}
- h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
-   margin:26px 0 8px;font-weight:600}
- p{margin:6px 0}
- .lede{color:var(--muted)}
- .warn{margin:12px 0;padding:9px 12px;border-left:3px solid var(--accent);background:var(--soft);
-   border-radius:0 6px 6px 0;font-size:13px}
- form{margin:18px 0}
- textarea{width:100%;min-height:86px;padding:10px 12px;border:1px solid var(--line);
-   border-radius:7px;background:var(--panel);color:var(--ink);font-family:var(--mono);
-   font-size:13px;resize:vertical}
- textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
- .row{display:flex;gap:10px;align-items:center;margin-top:9px;flex-wrap:wrap}
- button{padding:7px 16px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);
-   color:#fff;font-size:13px;font-weight:600;cursor:pointer}
- button.ghost{background:transparent;color:var(--accent)}
- label{font-size:13px;color:var(--muted);display:flex;gap:5px;align-items:center}
- .examples{font-size:12.5px;color:var(--muted);margin-top:10px}
- .examples a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12px}
- .examples a:hover{text-decoration:underline}
- .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;
-   margin:12px 0}
- .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+ body{margin:0;background:var(--paper);color:var(--ink);
+   font:400 15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+ a{color:var(--blue-2);text-underline-offset:2px}
+ :focus-visible{outline:2px solid var(--blue-2);outline-offset:2px;border-radius:3px}
+ .topbar{display:flex;align-items:center;gap:20px;padding:0 24px;height:56px;
+   border-bottom:1px solid var(--rule);background:var(--panel)}
+ .mark{font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:-.01em;
+   color:var(--ink);text-decoration:none;white-space:nowrap}
+ .topbar nav{margin-left:auto;display:flex;gap:18px}
+ .topbar nav a{color:var(--ink-2);font-size:13.5px;text-decoration:none}
+ .topbar nav a:hover{color:var(--ink);text-decoration:underline}
+ .flag{font-size:12px;color:var(--amber);background:var(--amber-bg);padding:3px 9px;
+   border-radius:4px;border:1px solid color-mix(in srgb,var(--amber) 28%,transparent);white-space:nowrap}
+ main{max-width:880px;margin:0 auto;padding:40px 24px 64px}
+ @media (max-width:620px){ .topbar{flex-wrap:wrap;height:auto;padding:9px 18px;gap:8px}
+   .mark{font-size:16.5px;white-space:normal} .flag{font-size:11.5px}
+   main{padding:30px 18px 56px} }
+ h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,4vw,38px);line-height:1.1;
+   letter-spacing:-.018em;margin:0 0 12px;max-width:18ch}
+ h2{font-family:var(--serif);font-weight:600;font-size:20px;margin:28px 0 6px;letter-spacing:-.01em}
+ p{margin:0 0 10px}
+ .lede{color:var(--ink-2);max-width:62ch}
+ .warn{margin:18px 0 22px;padding:12px 15px;background:var(--panel);border:1px solid var(--rule);
+   border-left:4px solid var(--amber);border-radius:0 8px 8px 0;font-size:13.5px;color:var(--ink-2)}
+ .warn strong{color:var(--ink)}
+ form{margin:0 0 8px}
+ .field{background:var(--panel);border:1px solid var(--rule);border-radius:10px;
+   box-shadow:var(--shadow);padding:6px 6px 10px}
+ textarea{width:100%;min-height:104px;padding:13px 14px;border:0;border-radius:8px;
+   background:transparent;color:var(--ink);font-family:var(--mono);font-size:13.5px;
+   line-height:1.5;resize:vertical}
+ textarea:focus{outline:0}
+ .field:focus-within{border-color:var(--blue-2);box-shadow:0 0 0 3px var(--blue-soft)}
+ .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 8px}
+ button{padding:9px 20px;border-radius:7px;border:1px solid var(--blue);background:var(--blue);
+   color:#fff;font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer}
+ button:hover{background:var(--blue-2);border-color:var(--blue-2)}
+ .seg{display:flex;border:1px solid var(--rule-2);border-radius:7px;overflow:hidden}
+ .seg label{position:relative;font-size:13px;color:var(--ink-2);padding:7px 13px;cursor:pointer;
+   border-right:1px solid var(--rule-2)}
+ .seg label:last-child{border-right:0}
+ .seg input{position:absolute;opacity:0;width:0;height:0}
+ .seg label:has(input:checked){background:var(--blue-soft);color:var(--blue);font-weight:500}
+ .seg label:has(input:focus-visible){outline:2px solid var(--blue-2);outline-offset:-2px}
+ .examples{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ .examples b{font-size:13px;color:var(--ink-3);font-weight:400}
+ .examples a{font-size:12.5px;color:var(--ink-2);text-decoration:none;background:var(--panel);
+   border:1px solid var(--rule);border-radius:999px;padding:4px 11px}
+ .examples a:hover{border-color:var(--blue-2);color:var(--blue-2)}
+ .panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;
+   box-shadow:var(--shadow);padding:18px 20px;margin:14px 0}
+ .pill{display:inline-block;padding:2px 9px;border-radius:4px;font-size:11.5px;font-weight:600}
  .in{color:var(--in);background:var(--in-bg)} .out{color:var(--out);background:var(--out-bg)}
  .na{color:var(--na);background:var(--na-bg)}
- .headline{font-size:15px;margin:0 0 4px}
- .mol{background:var(--mol);border-radius:6px;display:inline-block;line-height:0}
- .mol svg{display:block}
- .smi{font-family:var(--mono);font-size:12px;color:var(--muted);word-break:break-all}
- table{border-collapse:collapse;width:100%;margin-top:4px}
- th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;
-   font-size:13px}
- th{font-size:12px;color:var(--muted);font-weight:600}
- .num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
- .err{color:var(--in)}
- code{font-family:var(--mono);font-size:12.5px;background:var(--soft);padding:1px 5px;
+ .headline{font-family:var(--serif);font-size:19px;font-weight:600;margin:0 0 8px;
+   letter-spacing:-.01em;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ .mol{background:var(--mol);border:1px solid var(--rule);border-radius:8px;display:inline-block;
+   line-height:0;padding:4px;margin:4px 0}
+ .mol svg{display:block;max-width:100%;height:auto}
+ .smi{font-family:var(--mono);font-size:12px;color:var(--ink-3);word-break:break-all}
+ table{border-collapse:collapse;width:100%;margin-top:8px}
+ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top;
+   font-size:13.5px}
+ tr:last-child td{border-bottom:0}
+ th{font-size:12.5px;color:var(--ink-3);font-weight:500}
+ .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+ .err{color:var(--in);border-left:4px solid var(--in)}
+ code{font-family:var(--mono);font-size:12.5px;background:var(--panel-2);padding:1px 5px;
    border-radius:4px}
- footer{margin-top:34px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);
-   font-size:12.5px}
- .caveat{font-size:12.5px;color:var(--muted);margin:8px 0 2px}
-</style></head><body><main>
-<h1>Markush claim lookup</h1>
-<p class="lede">Enter a molecule as SMILES, or paste the text of a claim.</p>
+ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--rule);color:var(--ink-3);
+   font-size:13px;max-width:80ch}
+ .caveat{font-size:12.5px;color:var(--ink-3);margin:6px 0 2px}
+</style></head><body>
+<header class="topbar">
+ <a class="mark" href="/">Markush claim lookup</a>
+ <nav><a href="/report">Demo report</a></nav>
+ <span class="flag">Invented claims, not real patents</span>
+</header>
+<main>
+<h1>Check a molecule against the claim store</h1>
+<p class="lede">Paste a SMILES string and the engine decides whether it falls inside any stored
+ claim, naming the position assignment that put it there. Paste claim text instead and it looks
+ for the family that claim belongs to.</p>
 <div class="warn"><strong>__CLAIMCOUNT__ invented claims in the store.</strong>
  They are not real patents. A compound no stored claim covers has not been cleared — most
  often it just means no claim here covers that chemical family. Search results for counsel,
  not a legal opinion.</div>
 
 <form method="post" action="/">
- <textarea name="q" placeholder="CC(C)c1ccnc(Nc2ccc(F)cc2)n1&#10;&#10;or: A compound of formula I, a quinazoline bearing R1 at the 6-position..."
-   autofocus>__QUERY__</textarea>
- <div class="row">
-  <button type="submit">Check</button>
-  <label><input type="radio" name="kind" value="auto" __AUTO__> detect</label>
-  <label><input type="radio" name="kind" value="molecule" __MOL__> molecule</label>
-  <label><input type="radio" name="kind" value="claim" __CLM__> claim text</label>
+ <div class="field">
+  <textarea name="q" placeholder="CC(C)c1ccnc(Nc2ccc(F)cc2)n1&#10;&#10;or: A compound of formula I, a quinazoline bearing R1 at the 6-position..."
+    autofocus>__QUERY__</textarea>
+  <div class="row">
+   <button type="submit">Check</button>
+   <div class="seg">
+    <label><input type="radio" name="kind" value="auto" __AUTO__> Detect</label>
+    <label><input type="radio" name="kind" value="molecule" __MOL__> Molecule</label>
+    <label><input type="radio" name="kind" value="claim" __CLM__> Claim text</label>
+   </div>
+  </div>
  </div>
- <div class="examples">Try:
-  <a href="/?q=C1CC1c1ccnc(Nc2ccc(-c3ccc(F)cc3)cc2)n1">covered compound</a> ·
-  <a href="/?q=O1CCN(CC1)c1ccnc(Nc2ccc(N3CCOCC3)cc2)n1">the blind spot</a> ·
-  <a href="/?q=CC(C)(C)c1ccnc(Nc2ccc(F)cc2)n1">outside, with a reason</a> ·
-  <a href="/?q=CC(%3DO)Oc1ccccc1C(%3DO)O">aspirin (no claim for it)</a>
+ <div class="examples"><b>Try</b>
+  <a href="/?q=C1CC1c1ccnc(Nc2ccc(-c3ccc(F)cc3)cc2)n1">a covered compound</a>
+  <a href="/?q=O1CCN(CC1)c1ccnc(Nc2ccc(N3CCOCC3)cc2)n1">the blind spot</a>
+  <a href="/?q=CC(C)(C)c1ccnc(Nc2ccc(F)cc2)n1">outside, with a reason</a>
+  <a href="/?q=CC(%3DO)Oc1ccccc1C(%3DO)O">aspirin, which nothing here claims</a>
  </div>
 </form>
 __RESULT__
@@ -254,6 +309,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api":
             result = run_query(query, kind)
             self._send(json.dumps(result, indent=1).encode(), ctype="application/json")
+            return
+        if path == "/report":
+            # The generated demo report, if export.py and build.py have been run.
+            report = Path(__file__).resolve().parent / "index.html"
+            try:
+                self._send(report.read_bytes())
+            except OSError:
+                self._send(b"No report yet. Run export.py then build.py to generate index.html.",
+                           404, "text/plain; charset=utf-8")
             return
         if path not in ("/", "/index.html"):
             self._send(b"not found", 404, "text/plain; charset=utf-8")
