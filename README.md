@@ -4,6 +4,22 @@ Decides whether a given molecule falls inside a patent claim that covers a whole
 molecules, and explains the verdict position by position. Eight invented claims, a lookup
 for your own molecule or claim text, and a design-around search.
 
+**[Open the live report](https://siddbala1.github.io/markush-claim-scope-engine/)** to see all of
+it without installing anything. The lookup app is a local Python server, so that part runs on your
+own machine; the instructions are below.
+
+[![Every demo compound against every claim, with a readout of the claim store](docs/images/report-overview.png)](https://siddbala1.github.io/markush-claim-scope-engine/)
+
+The compound below scores 0.370 against the four examples the first claim draws. A screen set at
+0.70 discards it. The claim covers it squarely, and the engine names the two groups that put it
+there.
+
+![A query compound whose best similarity to any drawn example is 0.370, and which the engine still places inside claim 1](docs/images/blind-spot.png)
+
+The same engine, run against a molecule you paste in yourself:
+
+![The lookup app reporting that a pasted molecule is inside 1 of 8 stored claims, with a row per claim](docs/images/lookup.png)
+
 ## The problem
 
 A drug patent usually does not claim a single molecule. It claims a template: a fixed core
@@ -125,7 +141,9 @@ Then:
   been run; see "Claim drafting" above.
 
 `index.html` and `demo_data.json` are generated output and are not committed. Run `export.py`
-then `build.py` to produce them; `build.py` will tell you if the data file is missing.
+then `build.py` to produce them; `build.py` will tell you if the data file is missing. The copy
+under `docs/` is committed, because that is what GitHub Pages serves; refresh it after a change
+with `.venv/bin/python build.py --out docs/index.html`.
 
 **RDKit install note.** If `pip install rdkit` fails on your platform, use conda instead:
 `conda install -c conda-forge rdkit`. Built and verified against RDKit 2025.09.2 on macOS,
@@ -213,6 +231,7 @@ between "not covered" and "covered by something that has lapsed".
 | `export.py` | Runs the engine over 11 demo compounds → `demo_data.json` |
 | `build.py` | Injects that data into `page_shell.html` → `index.html` |
 | `page_shell.html` | Report template with a `__DATA__` placeholder |
+| `docs/` | The built report as GitHub Pages serves it, plus the README screenshots |
 | `notebook.ipynb` | Walkthrough with structure drawings, outputs saved |
 | `requirements.txt` | RDKit, Jupyter, matplotlib |
 | `.env.example` | Template for the `.env` holding an API key; holds no key itself |

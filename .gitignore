@@ -15,9 +15,10 @@ __pycache__/
 .env
 drafted_claims.json
 
-# Generated output: run export.py then build.py to produce these
-demo_data.json
-index.html
+# Generated output: run export.py then build.py to produce these.
+# Anchored to the repository root, so the published copy in docs/ is still tracked.
+/demo_data.json
+/index.html
 
 # Private working notes, not part of the submission
 FINALIZE.md.pdf
